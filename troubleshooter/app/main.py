@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import (aiproviders, auth, changeplan, cmdreview, db, discovery, healthprobe,
                integrations, itsm, knowledge, orchestrator, platform_log,
-               vaultclient, winexec)
+               uploads, vaultclient, winexec)
 from .datasources import load_datasources, missing_env_vars, to_public_dict
 from .inventory import (
     load_inventory,
@@ -30,7 +30,10 @@ from .scriptlib import SCRIPTLIB_DIR, list_scripts
 
 APP_VERSION = "3.19.0"
 
-app = FastAPI(title="AI Troubleshooter", version=APP_VERSION)
+# API docs / OpenAPI schema are disabled: they enumerate every route and its
+# parameters to unauthenticated visitors. Re-enable only for local development.
+app = FastAPI(title="AI Troubleshooter", version=APP_VERSION,
+              docs_url=None, redoc_url=None, openapi_url=None)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -68,8 +71,7 @@ def _actor(request: Request) -> str:
 # ---------- auth enforcement ----------
 
 # paths reachable without a session
-_PUBLIC_PATHS = {"/", "/api/version", "/api/auth/login", "/favicon.ico",
-                 "/openapi.json", "/docs", "/redoc"}
+_PUBLIC_PATHS = {"/", "/api/version", "/api/auth/login", "/favicon.ico"}
 # endpoints a user with must_change=1 may still call (to change their password)
 _MUST_CHANGE_OK = {"/api/auth/me", "/api/auth/logout", "/api/auth/change-password"}
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -216,6 +218,16 @@ async def _rate_limit(request: Request, call_next):
             return JSONResponse(
                 {"error": "Too many login attempts — try again shortly.", "code": "rate_limited"},
                 status_code=429, headers={"Retry-After": str(max(1, int(retry) + 1))})
+    # expensive or abuse-prone operations (AI chat, uploads, inventory writes) get
+    # a tighter per-session budget on top of the per-IP general limit
+    if request.method not in ("GET", "HEAD", "OPTIONS") and _is_expensive(request.method, path):
+        session_key = "s:" + _session_key(request)
+        ok, retry = _rate_check(_expensive_hits, session_key, EXPENSIVE_RATE_LIMIT)
+        if not ok:
+            return JSONResponse(
+                {"error": "Too many requests for this operation — wait a minute and try again.",
+                 "code": "rate_limited"},
+                status_code=429, headers={"Retry-After": str(max(1, int(retry) + 1))})
     ok, retry = _rate_check(_general_hits, client, GENERAL_RATE_LIMIT)
     if not ok:
         with contextlib.suppress(Exception):
@@ -227,9 +239,33 @@ async def _rate_limit(request: Request, call_next):
     return await call_next(request)
 
 
+EXPENSIVE_RATE_LIMIT = int(os.environ.get("TROUBLESHOOTER_EXPENSIVE_RATE_LIMIT_PER_MIN", "20"))
+_expensive_hits: dict[str, deque] = defaultdict(deque)
+
+
+def _is_expensive(method: str, path: str) -> bool:
+    if path in ("/api/kb/chat", "/api/kb/upload", "/api/kb/add-text",
+                "/api/changes/upload-plan", "/api/changes/refine-plan",
+                "/api/changes/recommend", "/api/changes/create", "/api/sessions",
+                "/api/admin/inventory/bulk"):
+        return True
+    if path.startswith("/api/admin/inventory") and method in ("POST", "PUT", "DELETE"):
+        return True
+    if path.startswith("/api/incidents/create") or path.startswith("/api/kb/architecture/live"):
+        return True
+    return False
+
+
+def _session_key(request: Request) -> str:
+    """Stable per-session key for rate limiting; hashed so the token is never stored."""
+    import hashlib
+    tok = request.cookies.get(auth.COOKIE_NAME) or ""
+    return hashlib.sha256(tok.encode("utf-8")).hexdigest()[:24] if tok else _rate_client(request)
+
+
 def _prune_rate_buckets() -> None:
     now = time.monotonic()
-    for buckets in (_general_hits, _login_hits):
+    for buckets in (_general_hits, _login_hits, _expensive_hits):
         for key in [k for k, dq in buckets.items()
                    if not dq or now - dq[-1] > _RATE_WINDOW * 5]:
             del buckets[key]
@@ -321,7 +357,7 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
 
 
-def _me_payload(user: dict) -> dict:
+def _me_payload(user: dict, csrf: str = "") -> dict:
     return {"authenticated": True,
             "user": {"id": user["id"], "username": user["username"],
                      "display_name": user["display_name"], "email": user["email"],
@@ -329,7 +365,18 @@ def _me_payload(user: dict) -> dict:
                      "must_change": user["must_change"]},
             "is_admin": auth.is_admin(user),
             "pages": list(auth.PAGE_KEYS) if auth.is_admin(user) else auth.pages_for_role(user["role"]),
-            "all_pages": auth.PAGES}
+            "all_pages": auth.PAGES,
+            # the CSRF token is handed to the SPA in the response body and kept in
+            # memory; the cookie itself is HttpOnly so scripts cannot read it
+            "csrf_token": csrf}
+
+
+def _cookie_secure(request: Request) -> bool:
+    """Session cookies are Secure by default. Plain-HTTP deployments (local
+    development only) can opt out with TROUBLESHOOTER_INSECURE_COOKIES=1."""
+    if os.environ.get("TROUBLESHOOTER_INSECURE_COOKIES", "").lower() in ("1", "true", "yes"):
+        return False
+    return True
 
 
 @app.post("/api/auth/login")
@@ -340,16 +387,14 @@ async def auth_login(req: LoginRequest, request: Request):
         return JSONResponse({"ok": False, "error": res.get("error")}, status_code=401)
     user = res["user"]
     token = await asyncio.to_thread(auth.create_session, user["id"], ip)
-    await asyncio.to_thread(db.audit, user["username"], "login", {"ip": ip})
-    resp = JSONResponse(_me_payload(user))
-    secure = request.url.scheme == "https"
-    resp.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="lax",
-                    secure=secure, max_age=auth.SESSION_TTL, path="/")
-    # readable (non-httponly) so the SPA can echo it back as the CSRF header;
-    # it's useless to an attacker without the httponly session cookie to HMAC against
-    resp.set_cookie(auth.CSRF_COOKIE_NAME, auth.csrf_token_for_session(token),
-                    httponly=False, samesite="lax", secure=secure,
-                    max_age=auth.SESSION_TTL, path="/")
+    # one active session per account: signing in here ends any earlier session
+    revoked = await asyncio.to_thread(auth.revoke_other_sessions, user["id"], token)
+    await asyncio.to_thread(db.audit, user["username"], "login",
+                            {"ip": ip, "previous_sessions_ended": revoked})
+    csrf = auth.csrf_token_for_session(token)
+    resp = JSONResponse(_me_payload(user, csrf))
+    resp.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="strict",
+                    secure=_cookie_secure(request), max_age=auth.SESSION_TTL, path="/")
     return resp
 
 
@@ -359,7 +404,7 @@ async def auth_logout(request: Request):
     await asyncio.to_thread(auth.destroy_session, token)
     resp = JSONResponse({"ok": True})
     resp.delete_cookie(auth.COOKIE_NAME, path="/")
-    resp.delete_cookie(auth.CSRF_COOKIE_NAME, path="/")
+    resp.delete_cookie(auth.CSRF_COOKIE_NAME, path="/")   # legacy cookie, if any
     return resp
 
 
@@ -368,7 +413,8 @@ async def auth_me(request: Request):
     user = getattr(request.state, "user", None)
     if not user:
         return JSONResponse({"authenticated": False}, status_code=401)
-    return _me_payload(user)
+    token = request.cookies.get(auth.COOKIE_NAME) or ""
+    return _me_payload(user, auth.csrf_token_for_session(token))
 
 
 class ChangePasswordRequest(BaseModel):
@@ -389,6 +435,14 @@ async def auth_change_password(req: ChangePasswordRequest, request: Request):
     err = auth.password_ok(req.new_password)
     if err:
         raise HTTPException(status_code=400, detail=err)
+    # password history: the new password may not match any of the last 5
+    if await asyncio.to_thread(auth.password_reused, user["id"], req.new_password, 5):
+        raise HTTPException(status_code=400,
+                            detail="That password was used recently — choose one you have not used in the last 5 changes.")
+    # retire the current hash into the history before replacing it
+    current = await asyncio.to_thread(db.user_password_hash, user["id"])
+    if current:
+        await asyncio.to_thread(db.password_history_add, user["id"], current, 5)
     await asyncio.to_thread(db.user_update, user["id"],
                             {"password_hash": auth.hash_password(req.new_password),
                              "must_change": False})
@@ -1301,6 +1355,10 @@ async def upload_change_plan(request: Request, file: UploadFile = File(...),
     if len(raw) > 5_000_000:
         raise HTTPException(status_code=413, detail="File too large (max 5 MB).")
     try:
+        uploads.check_upload(file.filename or "", raw)
+    except uploads.UploadRejected as exc:
+        raise HTTPException(status_code=415, detail=str(exc))
+    try:
         text = await asyncio.to_thread(changeplan.extract_text, file.filename or "", raw)
     except RuntimeError as exc:
         raise HTTPException(status_code=415, detail=str(exc))
@@ -1387,6 +1445,10 @@ async def kb_upload(request: Request, file: UploadFile = File(...),
     if len(raw) > 10_000_000:
         raise HTTPException(status_code=413, detail="File too large (max 10 MB).")
     try:
+        uploads.check_upload(file.filename or "", raw)
+    except uploads.UploadRejected as exc:
+        raise HTTPException(status_code=415, detail=str(exc))
+    try:
         text = await asyncio.to_thread(changeplan.extract_text, file.filename or "", raw)
     except RuntimeError as exc:
         raise HTTPException(status_code=415, detail=str(exc))
@@ -1411,7 +1473,16 @@ class KbChatRequest(BaseModel):
 
 @app.post("/api/kb/chat")
 async def kb_chat(req: KbChatRequest, request: Request):
-    res = await knowledge.chat(req.message, req.server, req.mode, classes=req.classes)
+    user = getattr(request.state, "user", None) or {}
+    can_teach = knowledge.can_teach(user)
+    if req.mode == "teach" and not can_teach:
+        raise HTTPException(status_code=403,
+                            detail="Your role cannot add entries to the knowledge base from chat.")
+    # answers are limited to what this user may see: device-collected data
+    # (inventory, probe results) needs the Servers page
+    exclude = set() if auth.can_access(user, "servers") else {"device_data", "device_config"}
+    res = await knowledge.chat(req.message, req.server, req.mode, classes=req.classes,
+                               can_teach=can_teach, exclude_classes=exclude)
     if res.get("mode") == "teach" and res.get("ok"):
         await asyncio.to_thread(db.audit, _actor(request), "kb_doc_added",
                                 {"via": "chat", "id": (res.get("stored") or {}).get("id")})
@@ -2466,7 +2537,8 @@ async def test_server(name: str):
 
 @app.get("/api/scripts")
 async def get_scripts():
-    return {"scripts": list_scripts(), "path": str(SCRIPTLIB_DIR)}
+    # names and descriptions only: the server's filesystem path is not disclosed
+    return {"scripts": [{k: v for k, v in s.items() if k != "path"} for s in list_scripts()]}
 
 
 @app.get("/api/scripts/{filename}")

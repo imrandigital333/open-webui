@@ -21,10 +21,16 @@ def main() -> None:
     cert = (os.environ.get("TROUBLESHOOTER_SSL_CERTFILE") or "").strip()
     key = (os.environ.get("TROUBLESHOOTER_SSL_KEYFILE") or "").strip()
 
-    kwargs: dict = {"host": host, "port": port}
+    # don't advertise the server software and version on every response
+    kwargs: dict = {"host": host, "port": port, "server_header": False,
+                    "date_header": False}
     if cert and key:
         kwargs["ssl_certfile"] = cert
         kwargs["ssl_keyfile"] = key
+        # TLS 1.2+ only (Python's default context enforces the 1.2 minimum); allow
+        # only AEAD cipher suites — no CBC-mode or SHA-1/MD5-based suites, no RC4/3DES.
+        kwargs["ssl_ciphers"] = ("ECDHE+AESGCM:ECDHE+CHACHA20:DHE+AESGCM:"
+                                 "!aNULL:!eNULL:!MD5:!SHA1:!CBC:!3DES:!RC4:!DES:!EXPORT")
         keypass = os.environ.get("TROUBLESHOOTER_SSL_KEY_PASSWORD")
         if keypass:
             kwargs["ssl_keyfile_password"] = keypass

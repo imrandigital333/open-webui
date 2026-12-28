@@ -123,6 +123,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8090 \
 | `TROUBLESHOOTER_SSL_CERTFILE` | unset | TLS certificate (PEM/bundle) — set with the key to serve HTTPS |
 | `TROUBLESHOOTER_SSL_KEYFILE` | unset | TLS private key — set with the cert to serve HTTPS |
 | `TROUBLESHOOTER_SSL_KEY_PASSWORD` | unset | Passphrase, only if the private key is encrypted |
+| `TROUBLESHOOTER_INSECURE_COOKIES` | unset | Set to `1` only for plain-HTTP development. Session cookies are `Secure` by default, so browsers won't send them over HTTP |
+| `TROUBLESHOOTER_KB_TEACH_ROLES` | `admin` | Comma-separated roles allowed to add knowledge through the chat |
+| `TROUBLESHOOTER_EXPENSIVE_RATE_LIMIT_PER_MIN` | `20` | Per-session budget for AI chat, uploads, inventory writes and live probes |
 | `TROUBLESHOOTER_RETENTION_DAYS` | `90` | Purge sessions (DB rows + evidence dirs) older than this; `0` disables |
 | `TROUBLESHOOTER_SCRIPTLIB` | `<app>/data/scriptlib` | Location of the agent script library |
 
@@ -317,6 +320,14 @@ most log files on Ubuntu without any sudo.)
 - Session directories contain raw log extracts — treat `data/` with the same
   sensitivity as the logs themselves.
 - Keep the app on localhost or behind an authenticated reverse proxy.
+- Access control is default-deny: an API route that is not explicitly mapped in
+  `app/auth.py:required_permission` requires administrator rights. Add new routes there.
+- Sessions: one active session per account (a new sign-in ends the previous one);
+  session tokens are stored as SHA-256 digests; the last 5 passwords cannot be reused.
+- Knowledge base: only `TROUBLESHOOTER_KB_TEACH_ROLES` may write from chat, and text that
+  looks like instructions or credentials is never stored. Uploads are limited to document
+  types (`app/uploads.py`); scripts and markup are refused.
+- The API docs (`/docs`, `/openapi.json`) are disabled.
 - Log data is sent to the Claude API for analysis; make sure that is
   acceptable under your data-handling policy (enterprise plans have
   corresponding data controls).

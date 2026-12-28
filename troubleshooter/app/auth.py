@@ -349,10 +349,18 @@ def can_access(user: dict, page: str) -> bool:
 # ---------- request → required permission mapping (server-side enforcement) ----------
 
 def required_permission(method: str, path: str):
-    """What a request needs: 'admin', a page key, or None (any signed-in user)."""
+    """What a request needs: 'admin', a page key, or None (any signed-in user).
+
+    Default-deny: every /api/ path must match a rule below. An unmatched path
+    needs administrator access rather than being open to any signed-in user.
+    """
     p = path
-    if p.startswith("/api/admin/"):
+    # administration, audit trail, and script library (source + paths) → admin only
+    if p.startswith(("/api/admin/", "/api/audit", "/api/scripts")):
         return "admin"
+    # the knowledge base; live topology probes additionally need the Servers page
+    if p.startswith("/api/kb/architecture/live"):
+        return "servers"
     if p.startswith("/api/kb"):
         return "knowledge"
     if p.startswith("/api/change"):
@@ -361,16 +369,36 @@ def required_permission(method: str, path: str):
         return "incidents"
     if p.startswith(("/api/sessions", "/api/investigate", "/api/session/", "/api/exec")):
         return "work"
+    # per-server operations: discovery, probes, health history, fleet inventory
+    if p.startswith(("/api/servers", "/api/fleet")):
+        return "servers"
+    # the signed-in user's own account endpoints
+    if p.startswith("/api/auth/"):
+        return None
     # shared read-only data any authenticated user may fetch (populates dropdowns)
     if method == "GET" and p.startswith(
-            ("/api/inventory", "/api/datasources", "/api/fleet", "/api/overview",
-             "/api/health", "/api/ai/health", "/api/scripts")):
+            ("/api/inventory", "/api/datasources", "/api/overview", "/api/version",
+             "/api/health", "/api/ai/health", "/api/selfcheck", "/api/itsm/status")):
         return None
     # configuration / writes → admin only
-    if p.startswith(("/api/inventory", "/api/itsm", "/api/scripts", "/api/discovery",
-                     "/api/datasources")):
+    if p.startswith(("/api/inventory", "/api/itsm", "/api/discovery", "/api/datasources")):
         return "admin"
-    return None
+    # anything not explicitly listed above is denied to non-administrators
+    return "admin"
+
+
+def password_reused(user_id: str, new_password: str, keep: int = 5) -> bool:
+    """True if the new password matches one of the user's last `keep` passwords."""
+    from . import db as _db
+    current = _db.user_password_hash(user_id)
+    candidates = ([current] if current else []) + _db.password_history_recent(user_id, keep)
+    return any(verify_password(new_password, h) for h in candidates)
+
+
+def revoke_other_sessions(user_id: str, keep_token: str) -> int:
+    """Single active session per account: end every other session for this user."""
+    from . import db as _db
+    return _db.auth_sessions_revoke_user(user_id, keep_token)
 
 
 # ---------- bootstrap: seed roles + the first admin ----------

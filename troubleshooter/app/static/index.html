@@ -1431,11 +1431,11 @@
               <option value="linux">Linux / Unix — SSH (bash)</option>
               <option value="windows">Windows Server — WinRM (PowerShell)</option>
             </select></div>
-          <div><label>User *</label><input id="f_user" maxlength="64" placeholder="claude-ro"></div>
+          <div><label>User *</label><input id="f_user" maxlength="64" placeholder="ops-user"></div>
           <div id="wrap_port"><label>SSH port</label><input id="f_port" type="number" value="22" min="1" max="65535"></div>
           <!-- Linux / SSH -->
           <div style="grid-column:1/-1" id="wrap_ssh_key"><label>SSH key path <span style="font-weight:normal">(optional — empty uses the service account's default keys)</span></label>
-            <input id="f_ssh_key" maxlength="512" placeholder="/home/aitrouble/.ssh/claude-ro"></div>
+            <input id="f_ssh_key" maxlength="512" placeholder="/path/to/ssh/key"></div>
           <!-- Windows / WinRM -->
           <div style="grid-column:1/-1;display:none" id="winrmFields">
             <div class="hint" style="margin:2px 0 8px">WinRM / PowerShell Remoting. The password is stored on the server, never shown back.</div>
@@ -1467,7 +1467,7 @@
           <div><label>Key services <span style="font-weight:normal">(comma separated)</span></label>
             <input id="f_services" placeholder="nginx, postgresql"></div>
           <div style="grid-column:1/-1"><label>Log hints <span style="font-weight:normal">(one per line — where the agent should look first)</span></label>
-            <textarea id="f_log_hints" style="min-height:70px" placeholder="/var/log/nginx/error.log&#10;journalctl -u myapp"></textarea></div>
+            <textarea id="f_log_hints" style="min-height:70px" placeholder="/var/log/app/error.log&#10;journalctl -u &lt;service&gt;"></textarea></div>
         </div>
         <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
           <button class="primary" id="saveServerBtn" style="flex:1; margin-top:0">Save server</button>
@@ -1537,7 +1537,7 @@
     <h2 style="margin:0">Changes</h2>
     <span class="tag" id="chgSource"></span>
     <span class="hint" style="margin:0" id="chgUpdated"></span>
-    <input id="chgOpenId" placeholder="CR number(s), e.g. 1842, 1850" autocomplete="off"
+    <input id="chgOpenId" placeholder="CR number(s), e.g. 1001, 1002" autocomplete="off"
       style="margin:0 0 0 auto;width:auto;max-width:210px;padding:7px 12px;font-size:12.5px">
     <button class="ghost" id="chgOpenBtn" title="Open this CR in the implementer">Open</button>
     <button class="ghost" id="chgAddBtn" title="Add these CRs to the board (kept across reloads)">＋ Add to board</button>
@@ -1771,11 +1771,11 @@
           <div class="hint" style="margin-bottom:10px">Optional — configure now, enable when ready. Users with <b>AD</b> authentication are verified against these settings at login. The bind password is stored server-side (chmod 600) and never sent back.</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 14px">
             <div style="grid-column:1/-1"><label style="display:inline-flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="ad_enabled" style="width:auto">Enable Active Directory authentication</label></div>
-            <div><label>LDAP server URL</label><input id="ad_server" placeholder="ldaps://dc01.bial.local"></div>
+            <div><label>LDAP server URL</label><input id="ad_server" placeholder="ldaps://ad.example.com"></div>
             <div><label>Port</label><input id="ad_port" type="number" placeholder="636"></div>
-            <div><label>Base DN</label><input id="ad_base_dn" placeholder="DC=bial,DC=local"></div>
-            <div><label>User DN template</label><input id="ad_user_dn" placeholder="{username}@bial.local"></div>
-            <div><label>Bind service account (optional)</label><input id="ad_bind_user" placeholder="svc-ldap@bial.local"></div>
+            <div><label>Base DN</label><input id="ad_base_dn" placeholder="DC=example,DC=com"></div>
+            <div><label>User DN template</label><input id="ad_user_dn" placeholder="{username}@example.com"></div>
+            <div><label>Bind service account (optional)</label><input id="ad_bind_user" placeholder="service-account@example.com"></div>
             <div><label>Bind password</label><input id="ad_bind_pw" type="password" placeholder="••••••••"></div>
             <div><label>Default role for new AD users</label><select id="ad_default_role"></select></div>
             <div><label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;margin-top:24px"><input type="checkbox" id="ad_use_ssl" style="width:auto">Use SSL/TLS</label></div>
@@ -1913,7 +1913,7 @@
             </select></div>
           <div style="grid-column:1/-1"><label>Service URL *</label>
             <input id="it_base_url" maxlength="500"
-              placeholder="https://10.11.1.105/Chatbotproxy/REST/Summit_RESTWCF.svc"></div>
+              placeholder="https://itsm.example.com/REST/service.svc"></div>
           <div style="grid-column:1/-1"><label>API key
             <span style="font-weight:normal" id="it_token_hint"></span></label>
             <input id="it_token" type="password" maxlength="1000" placeholder="paste key to set / change"></div>
@@ -1964,7 +1964,7 @@
           <button class="ghost" id="probeItsmBtn" title="Try the common SummitAI list/detail ServiceNames and show which ones this endpoint + key actually answer">Probe ServiceNames</button>
         </div>
         <div style="margin-top:8px"><label>Known ticket no <span style="font-weight:normal">(optional — lets the probe also verify the detail service)</span></label>
-          <input id="it_probe_ticket" maxlength="64" placeholder="e.g. INC12345 or 12345"></div>
+          <input id="it_probe_ticket" maxlength="64" placeholder="e.g. INC00001 or 00001"></div>
         <div class="hint" id="itsmMsg" style="margin-top:8px"></div>
         <div id="itsmProbeOut" style="display:none; margin-top:8px; padding:10px 12px; background:var(--panel2, rgba(255,255,255,.03)); border:1px solid var(--line, #2a3140); border-radius:8px; font-size:12.5px; line-height:1.9"></div>
 
@@ -1995,7 +1995,7 @@
             <div><label>Support function</label>
               <input id="it_change_support_function" maxlength="60" placeholder="IT"></div>
             <div><label>Support function name <span style="font-weight:normal">(required on create)</span></label>
-              <input id="it_change_support_function_name" maxlength="120" placeholder="BIAL Services"></div>
+              <input id="it_change_support_function_name" maxlength="120" placeholder="Support function name"></div>
             <div><label>Initial status for new CRs</label>
               <input id="it_change_create_status" maxlength="60" placeholder="Initial Authorization"></div>
             <div><label>Default owner workgroup</label>
@@ -2009,7 +2009,7 @@
             <div><label>Assigned executive ID</label>
               <input id="it_change_executive_id" maxlength="20" placeholder="2"></div>
             <div class="hint" style="grid-column:1/-1;margin-top:2px">The category/executive/workgroup
-              IDs are internal Summit record IDs from your instance (the sample used 132 / 2 / 12).
+              IDs are internal record IDs from your ITSM instance.
               If a create is rejected for one of these, get the correct value from your change admin.</div>
             <div><label>Known CR number <span style="font-weight:normal">(optional — tests the detail service)</span></label>
               <input id="it_change_test_cr" maxlength="64" placeholder="e.g. 1842"></div>
@@ -2162,12 +2162,12 @@
 <button id="rcMapMini" title="Remediation Steps — click to restore"></button>
 
 <script>
-// CSRF: transparently echo the ai_csrf cookie (set at login) back as a header
+// CSRF: the token comes from the login / auth-me response (kept in memory — the
+// session cookie is HttpOnly, so scripts cannot read it). It is echoed as a header
 // on every same-origin, state-changing fetch — see auth.verify_csrf server-side.
 (function () {
   function csrfToken() {
-    const m = document.cookie.match(/(?:^|; )ai_csrf=([^;]+)/);
-    return m ? decodeURIComponent(m[1]) : '';
+    return window.__csrfToken || '';
   }
   const nativeFetch = window.fetch;
   window.fetch = function (url, init) {
@@ -2307,7 +2307,7 @@ function renderOvActivity() {
       <div style="min-width:0;flex:1">
         <div style="display:flex;gap:8px;align-items:baseline">
           <b>${escapeHtml(s.server)}</b>
-          <span class="status ${s.status}" style="margin-left:auto">${s.status === 'running' ? '<span class="spinner"></span>' : ''}${s.status}</span>
+          <span class="status ${escapeHtml(s.status)}" style="margin-left:auto">${s.status === 'running' ? '<span class="spinner"></span>' : ''}${escapeHtml(s.status)}</span>
         </div>
         <div class="p">${escapeHtml(s.problem)}</div>
         <div class="meta">${timeAgo(s.created_at)}${s.confidence ? ` · ${escapeHtml(s.confidence)} confidence` : ''}</div>
@@ -2763,7 +2763,7 @@ function copyCmd(i, btn) {
 function copyPlanScript() {
   const lines = ['#!/usr/bin/env bash',
     `# Remediation script generated by AI Troubleshooter — review before running.`,
-    `# Target server: ${currentSessionInfo?.server || ''}`, 'set -e', ''];
+    `# Target server: ${escapeHtml(currentSessionInfo?.server || '')}`, 'set -e', ''];
   (window._plan || []).forEach(s => {
     lines.push(`# [${(s.phase || '').toUpperCase()}] (${s.risk || 'low'} risk) ${s.description || ''}`);
     lines.push(s.command || ''); lines.push('');
@@ -2871,7 +2871,7 @@ function rcBot(html) {
 function rcTypingMsg(label) {
   // animated "AI is responding" state: header + mini avatar glow, eyes blink fast
   rcSetThinking(true);
-  const d = rcBot(`<span class="rc-typing"><i></i><i></i><i></i></span> ${label}`);
+  const d = rcBot(`<span class="rc-typing"><i></i><i></i><i></i></span> ${escapeHtml(label)}`);
   d.closest('.rmsg-row').querySelector('.rc-ava').classList.add('think');
   const rm = d.remove;
   d.remove = () => { rcSetThinking(false); rm(); };
@@ -2992,7 +2992,7 @@ function rcMapJump(i) {
 function rcSetChips(chips) {
   // one-click actions mirroring the current state — always available above the input
   $('rcChips').innerHTML = chips.map(([label, action, danger]) =>
-    `<button class="ghost ${danger ? 'danger' : 'run'}" onclick="rcAct('${action}')">${label}</button>`).join('');
+    `<button class="ghost ${danger ? 'danger' : 'run'}" onclick="rcAct('${escapeHtml(action)}')">${escapeHtml(label)}</button>`).join('');
 }
 
 /* central dispatcher — every button, chip and typed keyword lands here */
@@ -3711,28 +3711,28 @@ async function vaultMigrate() {
     const fmt = (label, res) => {
       if (!res) return;
       if (res.migrated === true) lines.push(`✓ ${label}: migrated`);
-      else if (res.ok === false) lines.push(`✕ ${label}: ${escapeHtml(res.error || 'failed')}`);
-      else lines.push(`— ${label}: ${escapeHtml(res.reason || 'nothing to migrate')}`);
+      else if (res.ok === false) lines.push(`✕ ${label}: ${res.error || 'failed'}`);
+      else lines.push(`— ${label}: ${res.reason || 'nothing to migrate'}`);
     };
     fmt('SummitAI', d.itsm);
     fmt('Active Directory', d.ad);
     if (d.integrations) {
-      (d.integrations.migrated || []).forEach(k => lines.push(`✓ ${escapeHtml(k)}: migrated`));
-      (d.integrations.skipped || []).forEach(k => lines.push(`— ${escapeHtml(k)}: nothing to migrate`));
-      Object.entries(d.integrations.errors || {}).forEach(([k, e]) => lines.push(`✕ ${escapeHtml(k)}: ${escapeHtml(e)}`));
+      (d.integrations.migrated || []).forEach(k => lines.push(`✓ ${k}: migrated`));
+      (d.integrations.skipped || []).forEach(k => lines.push(`— ${k}: nothing to migrate`));
+      Object.entries(d.integrations.errors || {}).forEach(([k, e]) => lines.push(`✕ ${k}: ${e}`));
     }
     if (d.inventory) {
-      if (d.inventory.ok === false) lines.push(`✕ Server passwords: ${escapeHtml(d.inventory.error || 'failed')}`);
+      if (d.inventory.ok === false) lines.push(`✕ Server passwords: ${d.inventory.error || 'failed'}`);
       else {
-        (d.inventory.migrated || []).forEach(k => lines.push(`✓ ${escapeHtml(k)} (WinRM): migrated`));
-        Object.entries(d.inventory.errors || {}).forEach(([k, e]) => lines.push(`✕ ${escapeHtml(k)} (WinRM): ${escapeHtml(e)}`));
+        (d.inventory.migrated || []).forEach(k => lines.push(`✓ ${k} (WinRM): migrated`));
+        Object.entries(d.inventory.errors || {}).forEach(([k, e]) => lines.push(`✕ ${k} (WinRM): ${e}`));
       }
     }
     if (d.ai_providers) {
-      if (d.ai_providers.ok === false) lines.push(`✕ AI provider keys: ${escapeHtml(d.ai_providers.error || 'failed')}`);
+      if (d.ai_providers.ok === false) lines.push(`✕ AI provider keys: ${d.ai_providers.error || 'failed'}`);
       else {
-        (d.ai_providers.migrated || []).forEach(k => lines.push(`✓ ${escapeHtml(k)} (AI connector): migrated`));
-        Object.entries(d.ai_providers.errors || {}).forEach(([k, e]) => lines.push(`✕ ${escapeHtml(k)} (AI connector): ${escapeHtml(e)}`));
+        (d.ai_providers.migrated || []).forEach(k => lines.push(`✓ ${k} (AI connector): migrated`));
+        Object.entries(d.ai_providers.errors || {}).forEach(([k, e]) => lines.push(`✕ ${k} (AI connector): ${e}`));
       }
     }
     box.className = 'bulk-result ok';
@@ -4189,7 +4189,7 @@ function kbBriefCard(o) {
 }
 function kbShowNoDesign(label) {
   kbBriefCard({
-    title: `No existing design diagram found${label ? ` for “${label}”` : ''}`,
+    title: `No existing design diagram found${label ? ` for “${escapeHtml(label)}”` : ''}`,
     sub: "Describe how you want it (optional) — depth, number of layers, what to focus on — then generate. It's built once with AI, then stored permanently and free for everyone.",
     button: '🎨 Generate design', prefill: kbBrief() });   // keeps the kbPendingGen set by the caller
 }
@@ -4313,7 +4313,7 @@ async function kbShowDesignQuery(query, server, regenerate, auto, broad) {
 async function kbDeleteDesign(key, label) {
   if (!key) return;
   if (!(await uiConfirm(`This design is shared, so it will be removed for everyone. You can regenerate it later.`,
-    { title: `Delete design${label ? ` “${label}”` : ''}?` }))) return;
+    { title: `Delete design${label ? ` “${escapeHtml(label)}”` : ''}?` }))) return;
   try {
     const r = await fetch('/api/kb/design-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
     const d = await r.json();
@@ -4479,7 +4479,7 @@ async function kbViewDoc(id) {
   try {
     const d = await (await fetch(`/api/kb/doc/${id}`)).json();
     if (d.detail) return;
-    kbMsg(`📄 ${d.title}\n${d.summary || ''}\n\n${(d.body || '').slice(0, 1200)}${(d.body || '').length > 1200 ? '…' : ''}`, 'bot');
+    kbMsg(`📄 ${escapeHtml(d.title)}\n${escapeHtml(d.summary || '')}\n\n${(d.body || '').slice(0, 1200)}${(d.body || '').length > 1200 ? '…' : ''}`, 'bot');
     $('kbChatBody').scrollTop = $('kbChatBody').scrollHeight;
   } catch { /* ignore */ }
 }
@@ -5051,7 +5051,7 @@ async function loadItsmConfig() {
   $('it_change_list_filter_key').value = c.change_list_filter_key || 'objChangeCommonFilter';
   $('it_change_statuses').value = c.change_statuses || '';
   $('it_change_support_function').value = c.change_support_function || 'IT';
-  $('it_change_support_function_name').value = c.change_support_function_name || 'BIAL Services';
+  $('it_change_support_function_name').value = c.change_support_function_name || 'Support function';
   $('it_change_create_status').value = c.change_create_status || '';
   $('it_change_default_workgroup').value = c.change_default_workgroup || 'Windows Server Support';
   $('it_change_owner_workgroup_id').value = c.change_owner_workgroup_id || '12';
@@ -5101,7 +5101,7 @@ function itsmForm() {
     change_list_filter_key: $('it_change_list_filter_key').value.trim() || 'objChangeCommonFilter',
     change_statuses: $('it_change_statuses').value.trim(),
     change_support_function: $('it_change_support_function').value.trim() || 'IT',
-    change_support_function_name: $('it_change_support_function_name').value.trim() || 'BIAL Services',
+    change_support_function_name: $('it_change_support_function_name').value.trim() || 'Support function',
     change_create_status: $('it_change_create_status').value.trim(),
     change_default_workgroup: $('it_change_default_workgroup').value.trim() || 'Windows Server Support',
     change_owner_workgroup_id: $('it_change_owner_workgroup_id').value.trim() || '12',
@@ -5744,7 +5744,7 @@ async function cbotRecommend() {
       body: JSON.stringify({ context: `Title: ${cbot.data.title}\n${cbot.data.description || ''}`, server: cbotServer() }),
     })).json();
     cbotStopTyping(); cbot.rec = r; cbotBusy(false);
-    if (r.title) { cbot.data.title = r.title; cbotAdd(`I'll title it: <b>${escapeHtml(r.title)}</b>`, 'bot', true); }
+    if (r.title) { cbot.data.title = r.title; cbotAdd(`I'll title it: <b>${r.title}</b>`, 'bot', true); }
     if (r.ai_error) cbotAdd('⚠️ AI recommendations unavailable — ' + r.ai_error + ' (using neutral defaults; you can set each field yourself).');
     const parts = [`type <b>${escapeHtml(r.type)}</b>`, `category <b>${escapeHtml(r.category)}</b>`,
       `risk <b>${escapeHtml(r.risk)}</b>`, `impact <b>${escapeHtml(r.impact)}</b>`,
@@ -5984,7 +5984,7 @@ async function openIncident(id) {
     const r = await fetch(`/api/incidents/${encodeURIComponent(id)}`);
     const body = await r.json().catch(() => null);
     if (r.ok && body && body.id) inc = body;
-    else err = (body && body.detail) || `HTTP ${r.status}`;
+    else err = (body && body.detail) || `HTTP ${escapeHtml(r.status)}`;
   } catch (e) { err = e.message; }
   if (!inc) {
     // the card the user clicked came from the listing — reuse its data
@@ -6241,7 +6241,7 @@ async function openImplementer(id) {
   // last change's server, and never silently default to inventory[0] —
   // if nothing matches, leave it blank so the operator must pick.
   const planText = (((data.plan || {}).steps) || [])
-    .map(s => `${s.command || ''} ${s.description || ''}`).join(' ');
+    .map(s => `${escapeHtml(s.command || '')} ${escapeHtml(s.description || '')}`).join(' ');
   implState = { id, change, plan: data.plan,
                 server: matchServerToCi(change.ci)
                         || matchServerFromText(change.description)
@@ -7147,7 +7147,7 @@ function renderOvAttn() {
         <span class="rt">${escapeHtml(r.text)}</span><span class="rg">${r.tag}</span></div>`).join('')
     : `<div class="ops-empty">${ic('check-circle', 14)} Nothing needs attention right now.</div>`;
   $('ovAttn').innerHTML = `<div class="ops-h">${ic('alert-triangle', 14)}<b>Needs attention</b>
-      ${rows.length ? `<span class="rg">${rows.length}</span>` : ''}</div>${body}`;
+      ${rows.length ? `<span class="rg">${rows.length}</span>` : ''}</div>${escapeHtml(body)}`;
 }
 
 function renderOvInc() {
@@ -7437,7 +7437,7 @@ function renderHealth(health, running, serverName) {
       if (top && top.length) {
         const label = (hcWin ? { cpu: 'CPU', memory: 'working set', swap: 'pagefile' }
                               : { cpu: 'CPU', memory: 'memory', swap: 'swap' })[k] || 'usage';
-        html += `<div class="hs-top"><div class="hs-top-h">Top ${top.length} processes by ${label}</div>`
+        html += `<div class="hs-top"><div class="hs-top-h">Top ${top.length} processes by ${escapeHtml(label)}</div>`
           + top.map((p, i) => `<div class="hs-top-row">
                <span class="hs-top-r">${i + 1}</span>
                <span class="hs-top-n">${escapeHtml(String(p.name || p.proc || '?'))}</span>
@@ -7723,6 +7723,11 @@ function authShowGate(mode) {   // 'login' | 'change'
 }
 function authHideGate() { $('authGate').style.display = 'none'; }
 
+function setAuth(d) {
+  AUTH = d;
+  window.__csrfToken = (d && d.csrf_token) || '';
+}
+
 async function authDoLogin(e) {
   e.preventDefault();
   const err = $('authErr'); err.textContent = '';
@@ -7731,7 +7736,7 @@ async function authDoLogin(e) {
       body: JSON.stringify({ username: $('authUser').value, password: $('authPass').value }) });
     const d = await r.json();
     if (!r.ok || d.ok === false) { err.textContent = d.error || 'Sign-in failed.'; return; }
-    AUTH = d; $('authPass').value = '';
+    setAuth(d); $('authPass').value = '';
     if (d.user.must_change) { authShowGate('change'); }
     else { authHideGate(); startApp(); }
   } catch (ex) { err.textContent = ex.message; }
@@ -7747,7 +7752,7 @@ async function authDoChangePw(e) {
     const d = await r.json();
     if (!r.ok) { err.textContent = d.detail || 'Could not change password.'; return; }
     $('pwCurrent').value = $('pwNew').value = $('pwNew2').value = '';
-    AUTH = await (await fetch('/api/auth/me')).json();
+    setAuth(await (await fetch('/api/auth/me')).json());
     authHideGate(); startApp();
   } catch (ex) { err.textContent = ex.message; }
 }
@@ -7792,7 +7797,7 @@ async function bootAuth() {
   try {
     const r = await fetch('/api/auth/me');
     if (r.status === 401) { authShowGate('login'); return; }
-    AUTH = await r.json();
+    setAuth(await r.json());
     if (AUTH.user && AUTH.user.must_change) { authShowGate('change'); return; }
     authHideGate(); startApp();
   } catch (ex) { authShowGate('login'); }

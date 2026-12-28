@@ -174,6 +174,14 @@ auth_sessions_t = Table(
     Column("ip", String(64), nullable=True),
 )
 
+password_history_t = Table(
+    "password_history", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", String(32), index=True),
+    Column("password_hash", Text),
+    Column("created_at", Float),
+)
+
 roles_t = Table(
     "roles", metadata,
     Column("name", String(60), primary_key=True),
@@ -776,26 +784,66 @@ def user_delete(user_id: str) -> None:
         conn.execute(delete(auth_sessions_t).where(auth_sessions_t.c.user_id == user_id))
 
 
+def _token_key(token: str) -> str:
+    """Session tokens are stored as SHA-256 digests, so a copy of the database
+    cannot be replayed as live session cookies."""
+    import hashlib
+    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+
+
 def auth_session_create(token: str, user_id: str, expires_at: float, ip: str = "") -> None:
     with engine().begin() as conn:
         conn.execute(auth_sessions_t.insert().values(
-            token=token, user_id=user_id, created_at=time.time(),
+            token=_token_key(token), user_id=user_id, created_at=time.time(),
             expires_at=expires_at, ip=ip))
 
 
 def auth_session_get(token: str) -> dict | None:
     with engine().connect() as conn:
         r = conn.execute(select(auth_sessions_t).where(
-            auth_sessions_t.c.token == token)).first()
+            auth_sessions_t.c.token == _token_key(token))).first()
     if not r:
         return None
-    return {"token": r.token, "user_id": r.user_id, "created_at": r.created_at,
+    return {"token": token, "user_id": r.user_id, "created_at": r.created_at,
             "expires_at": r.expires_at, "ip": r.ip}
 
 
 def auth_session_delete(token: str) -> None:
     with engine().begin() as conn:
-        conn.execute(delete(auth_sessions_t).where(auth_sessions_t.c.token == token))
+        conn.execute(delete(auth_sessions_t).where(
+            auth_sessions_t.c.token == _token_key(token)))
+
+
+def auth_sessions_revoke_user(user_id: str, keep_token: str | None = None) -> int:
+    """End every other live session for a user (single active session per account)."""
+    keep = _token_key(keep_token) if keep_token else None
+    stmt = delete(auth_sessions_t).where(auth_sessions_t.c.user_id == user_id)
+    if keep:
+        stmt = stmt.where(auth_sessions_t.c.token != keep)
+    with engine().begin() as conn:
+        return conn.execute(stmt).rowcount or 0
+
+
+def password_history_recent(user_id: str, limit: int) -> list[str]:
+    with engine().connect() as conn:
+        rows = conn.execute(select(password_history_t.c.password_hash)
+                            .where(password_history_t.c.user_id == user_id)
+                            .order_by(password_history_t.c.id.desc()).limit(limit)).all()
+    return [r[0] for r in rows]
+
+
+def password_history_add(user_id: str, password_hash: str, keep: int) -> None:
+    """Record a retired password hash and trim the history to the newest `keep`."""
+    with engine().begin() as conn:
+        conn.execute(password_history_t.insert().values(
+            user_id=user_id, password_hash=password_hash, created_at=time.time()))
+        old = conn.execute(select(password_history_t.c.id)
+                           .where(password_history_t.c.user_id == user_id)
+                           .order_by(password_history_t.c.id.desc())
+                           .offset(keep)).all()
+        if old:
+            conn.execute(delete(password_history_t).where(
+                password_history_t.c.id.in_([r[0] for r in old])))
 
 
 def auth_sessions_purge_expired() -> None:
