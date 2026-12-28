@@ -7147,7 +7147,7 @@ function renderOvAttn() {
         <span class="rt">${escapeHtml(r.text)}</span><span class="rg">${r.tag}</span></div>`).join('')
     : `<div class="ops-empty">${ic('check-circle', 14)} Nothing needs attention right now.</div>`;
   $('ovAttn').innerHTML = `<div class="ops-h">${ic('alert-triangle', 14)}<b>Needs attention</b>
-      ${rows.length ? `<span class="rg">${rows.length}</span>` : ''}</div>${escapeHtml(body)}`;
+      ${rows.length ? `<span class="rg">${rows.length}</span>` : ''}</div>${body}`;
 }
 
 function renderOvInc() {
