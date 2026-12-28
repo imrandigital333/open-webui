@@ -7781,7 +7781,9 @@ function startApp() {
   _appStarted = true;
   fetch('/api/version').then(r => r.json()).then(v =>
     $('version').textContent = ` · v${v.version} (${v.commit})`).catch(() => {});
-  loadInventory(); loadDatasources();
+  if (authCan('servers') || authCan('work') || authCan('changes')) {
+    loadInventory(); loadDatasources();
+  }
   if (authCan('work')) refreshSessions();
   if (authCan('overview')) { loadFleet(); loadOvSummary(); }
   setInterval(() => {

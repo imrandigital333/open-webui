@@ -1868,7 +1868,7 @@ async def change_post_log(change_id: str, req: ChangeLogRequest, request: Reques
 
 
 @app.get("/api/fleet")
-async def fleet():
+async def fleet(request: Request):
     data = orchestrator.scan_fleet()
     servers = load_inventory()
     sources = load_datasources()
@@ -1894,6 +1894,14 @@ async def fleet():
     stats = data["stats"]
     stats["servers"] = len(out)
     stats["datasources_ready"] = sum(1 for d in sources.values() if not missing_env_vars(d))
+    user = getattr(request.state, "user", None) or {}
+    # users without the Servers page (e.g. viewers) get a redacted fleet view:
+    # no hosts, addresses, OS, services or descriptions
+    if not auth.can_access(user, "servers"):
+        safe = [{"name": x.get("name"), "overall": x.get("overall"), "counts": x.get("counts"),
+                 "last": None, "last_checks": None} for x in out]
+        return {"servers": safe, "stats": {"servers": stats.get("servers", 0),
+                                           "running": stats.get("running", 0)}}
     return {"servers": out, "stats": stats}
 
 

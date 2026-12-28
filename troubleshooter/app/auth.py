@@ -369,8 +369,13 @@ def required_permission(method: str, path: str):
         return "incidents"
     if p.startswith(("/api/sessions", "/api/investigate", "/api/session/", "/api/exec")):
         return "work"
-    # per-server operations: discovery, probes, health history, fleet inventory
-    if p.startswith(("/api/servers", "/api/fleet")):
+    # fleet overview: viewers get a redacted read-only view (see main.fleet)
+    if p == "/api/fleet":
+        return "overview" if method == "GET" else "admin"
+    if p.startswith("/api/fleet/"):
+        return "admin"
+    # per-server operations: discovery, probes, health history
+    if p.startswith("/api/servers"):
         return "servers"
     # the signed-in user's own account endpoints
     if p.startswith("/api/auth/"):
