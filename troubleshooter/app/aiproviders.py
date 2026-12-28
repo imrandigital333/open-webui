@@ -65,10 +65,14 @@ NATIVE_CONNECTOR_ID = "__claude_native__"
 # generation first. The model field also accepts free text, so a specific dated
 # snapshot not listed here (e.g. an older pinned release) still works if typed in.
 NATIVE_MODELS = [
-    {"id": "claude-opus-5", "label": "Claude Opus 5 — most capable, slower/costlier"},
-    {"id": "claude-sonnet-5", "label": "Claude Sonnet 5 — balanced (recommended)"},
-    {"id": "claude-haiku-4-5-20251001", "label": "Claude Haiku 4.5 — fastest/cheapest"},
-    {"id": "claude-fable-5", "label": "Claude Fable 5 — narrative/writing-tuned"},
+    {"id": "claude-opus-5-6", "label": "Claude Opus 5.6 — most capable, slower/costlier"},
+    {"id": "claude-sonnet-5-6", "label": "Claude Sonnet 5.6 — balanced"},
+    {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5 — fastest/cheapest"},
+    {"id": "claude-fable-5-2", "label": "Claude Fable 5.2 — narrative/writing-tuned"},
+    {"id": "claude-opus-5", "label": "Claude Opus 5 (alias — may not be accepted)"},
+    {"id": "claude-sonnet-5", "label": "Claude Sonnet 5 (alias — may not be accepted)"},
+    {"id": "claude-haiku-4-5-20251001", "label": "Claude Haiku 4.5 — fastest/cheapest, previous generation"},
+    {"id": "claude-fable-5", "label": "Claude Fable 5 (alias — may not be accepted)"},
     {"id": "claude-opus-4-1-20250805", "label": "Claude Opus 4.1 (previous generation)"},
     {"id": "claude-sonnet-4-5-20250929", "label": "Claude Sonnet 4.5 (previous generation)"},
     {"id": "claude-3-5-haiku-20241022", "label": "Claude Haiku 3.5 (previous generation)"},
